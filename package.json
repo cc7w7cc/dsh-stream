@@ -15,7 +15,8 @@
     "lib",
     "client",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -24,7 +25,25 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-locale"]
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cc7w7cc/dsh-stream-tab.git"
+  },
+  "homepage": "https://github.com/cc7w7cc/dsh-stream-tab#readme",
+  "bugs": {
+    "url": "https://github.com/cc7w7cc/dsh-stream-tab/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "hls",
+    "video",
+    "stream"
+  ]
 }
