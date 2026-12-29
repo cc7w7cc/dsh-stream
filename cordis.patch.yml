@@ -1,0 +1,6 @@
+# Adds the stream tab's host half to the composed profile. The client half
+# registers the right-sidebar page type from its own `dsh.client` entry, so no
+# shipped row has to be overridden here.
+- insert:
+    - id: stream-tab
+      name: 'dsh-stream-tab'

@@ -1,0 +1,30 @@
+{
+  "name": "dsh-stream-tab",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "DeepSeek Harness 插件：在右侧栏加一个视频串流标签页（m3u8 / mp4 / http），模型干活时可以在旁边看",
+  "main": "lib/index.js",
+  "license": "MIT",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-locale"]
+    }
+  }
+}
