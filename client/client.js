@@ -47,7 +47,7 @@ window.__ModuleLoader__.load({
 .st-speed-badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px 10px;border-radius:999px;background:rgba(229,72,77,.92);color:#fff;font-size:12px;font-weight:600;letter-spacing:.2px;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none}
 .st-speed-chev{font-size:9px;opacity:.9}
 .st-notice{background:rgba(20,20,22,.86)}
-.st-ui{position:absolute;left:0;right:0;bottom:0;padding:34px 58px 8px 10px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.42) 55%,transparent);opacity:1;transition:opacity .18s ease;user-select:none}
+.st-ui{position:absolute;left:0;right:0;bottom:0;padding:34px 10px 8px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.42) 55%,transparent);opacity:1;transition:opacity .18s ease;user-select:none}
 .st-player.is-hidden .st-ui{opacity:0;pointer-events:none}
 .st-track{position:relative;height:14px;display:flex;align-items:center;cursor:pointer}
 .st-track::before{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:rgba(255,255,255,.28)}
@@ -57,7 +57,7 @@ window.__ModuleLoader__.load({
 .st-track:hover .st-track-loaded,.st-track:hover .st-track-played{height:5px}
 .st-knob{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0;transition:opacity .12s ease}
 .st-track:hover .st-knob{opacity:1}
-.st-row{display:flex;align-items:center;gap:2px;margin-top:2px}
+.st-row{display:flex;align-items:center;gap:2px;margin-top:2px;padding-right:44px}
 .st-ibtn{appearance:none;background:none;border:none;color:#fff;cursor:pointer;font:inherit;font-size:12px;line-height:1;padding:6px 7px;border-radius:5px;opacity:.92;display:inline-flex;align-items:center;justify-content:center}
 .st-ibtn:hover{background:rgba(255,255,255,.16);opacity:1}
 .st-ibtn.on{color:#e5484d}
@@ -156,6 +156,8 @@ window.__ModuleLoader__.load({
 		const HOLD_RATE = 3;
 		/** How long a direction key must stay down before it becomes a speed-up. */
 		const HOLD_DELAY_MS = 260;
+		/** Idle time before the overlay controls fade out during playback. */
+		const IDLE_MS = 1000;
 		/** Distance a direction-key tap moves the playhead. */
 		const TAP_SEEK_SECONDS = 15;
 
@@ -182,7 +184,7 @@ window.__ModuleLoader__.load({
 			const videoRef = react.useRef(null);
 			const hlsRef = react.useRef(null);
 			const restoredRef = react.useRef(false);
-			const hideTimer = react.useRef(null);
+			const lastActivity = react.useRef(Date.now());
 			// Arrow keys do two things: a tap seeks, a hold speeds up. The distinction
 			// is a delay: the timer arms the speed-up only after the key stays down.
 			const holdRef = react.useRef({ held: false, timer: null, key: null });
@@ -202,13 +204,24 @@ window.__ModuleLoader__.load({
 
 			const isLive = !Number.isFinite(duration) || duration === 0;
 
+			// A watchdog instead of a one-shot timer: the overlay hides itself after
+			// IDLE_MS without activity while the picture is playing, even if some
+			// stray event re-armed a timer along the way.
 			const poke = react.useCallback(() => {
+				lastActivity.current = Date.now();
 				setShowUi(true);
-				if (hideTimer.current !== null) clearTimeout(hideTimer.current);
-				hideTimer.current = setTimeout(() => {
+			}, []);
+
+			react.useEffect(() => {
+				const tick = setInterval(() => {
 					const video = videoRef.current;
-					if (video !== null && !video.paused) setShowUi(false);
-				}, 2600);
+					if (video === null) return;
+					if (video.paused) return;
+					if (Date.now() - lastActivity.current < IDLE_MS) return;
+					setSpeedOpen(false);
+					setShowUi(false);
+				}, 250);
+				return () => clearInterval(tick);
 			}, []);
 
 			const flashNotice = react.useCallback((text) => {
@@ -218,7 +231,6 @@ window.__ModuleLoader__.load({
 			}, []);
 
 			react.useEffect(() => () => {
-				if (hideTimer.current !== null) clearTimeout(hideTimer.current);
 				if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
 			}, []);
 
@@ -560,7 +572,7 @@ window.__ModuleLoader__.load({
 						h("div", { className: "st-spacer" }),
 						h("div", { className: "st-speed" },
 							h("button", {
-								type: "button", className: "st-ibtn", onClick: () => setSpeedOpen((open) => !open),
+								type: "button", className: "st-ibtn", onClick: () => { setSpeedOpen((open) => !open); poke(); },
 								title: "播放速度",
 							}, `${rate}×`),
 							speedOpen ? h("div", { className: "st-speed-menu" },
