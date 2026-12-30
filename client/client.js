@@ -27,9 +27,11 @@ window.__ModuleLoader__.load({
 .st-bar{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l2);align-items:center;flex-wrap:wrap}
 .st-input{flex:1;min-width:120px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);height:30px;font:inherit;color:var(--dsw-alias-label-primary);border-radius:7px;padding:0 9px;font-size:12px;box-sizing:border-box}
 .st-input:focus-visible{outline:none;border-color:var(--dsw-alias-brand-primary)}
-.st-btn{appearance:none;font:inherit;cursor:pointer;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border-radius:7px;padding:4px 11px;font-size:12px;line-height:1.5;white-space:nowrap}
-.st-btn:hover{background:var(--dsw-alias-bg-layer-4,var(--dsw-alias-bg-layer-3))}
+.st-btn{appearance:none;font:inherit;cursor:pointer;border:none;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border-radius:8px;padding:5px 12px;font-size:12px;line-height:1.5;white-space:nowrap;transition:background .12s ease,transform .08s ease}
+.st-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.st-btn:active{background:var(--dsw-alias-interactive-bg-active);transform:scale(.97)}
 .st-btn-main{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);border-color:transparent}
+.st-btn-play{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;height:30px}
 .st-wrap{flex:1;min-height:0;display:flex;flex-direction:column}
 .st-volgroup{display:flex;align-items:center;gap:2px}
 .st-vol{width:0;opacity:0;height:14px;appearance:none;background:transparent;cursor:pointer;transition:width .16s ease,opacity .16s ease}
@@ -40,10 +42,21 @@ window.__ModuleLoader__.load({
 .st-vol::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.4)}
 .st-vol::-moz-range-thumb{width:10px;height:10px;border:none;border-radius:50%;background:#fff}
 .st-player{position:relative;flex:1;min-height:0;background:#000;outline:none;overflow:hidden}
-.st-player video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+/* 比例用容器单位量，所以量的是这一层而不是 .st-player：给 .st-player 加
+   container-type 会让它成为 fixed 后代的包含块，网页全屏就铺不满页面了。 */
+.st-fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size}
+.st-fit video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.st-fit video[data-fit="cover"]{object-fit:cover}
+/* 固定比例：盒子按比例居中，画面用 fill 拉伸填满这个盒子——只改盒子不改 object-fit
+   的话，画面仍按自己的比例 letterbox，看着和「适应」没区别。 */
+.st-fit video[data-fit="16:9"]{width:min(100cqw,calc(100cqh * 16 / 9));height:auto;aspect-ratio:16/9;object-fit:fill}
+.st-fit video[data-fit="4:3"]{width:min(100cqw,calc(100cqh * 4 / 3));height:auto;aspect-ratio:4/3;object-fit:fill}
+.st-fit video[data-fit="1:1"]{width:min(100cqw,100cqh);height:auto;aspect-ratio:1/1;object-fit:fill}
+.st-player.st-web-full{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:0;z-index:9999;background:#000}
 .st-player.is-hidden{cursor:none}
 .st-bigplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(20,20,22,.62);color:#fff;backdrop-filter:blur(6px);transition:transform .15s ease,background .15s ease}
 .st-bigplay:hover{background:rgba(30,30,34,.82);transform:translate(-50%,-50%) scale(1.06)}
+.st-bigplay:active{background:rgba(229,72,77,.9);transform:translate(-50%,-50%) scale(.97)}
 .st-speed-badge{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px 10px;border-radius:999px;background:rgba(229,72,77,.92);color:#fff;font-size:12px;font-weight:600;letter-spacing:.2px;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none}
 .st-speed-chev{font-size:9px;opacity:.9}
 .st-notice{background:rgba(20,20,22,.86)}
@@ -57,17 +70,35 @@ window.__ModuleLoader__.load({
 .st-track:hover .st-track-loaded,.st-track:hover .st-track-played{height:5px}
 .st-knob{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0;transition:opacity .12s ease}
 .st-track:hover .st-knob{opacity:1}
-.st-row{display:flex;align-items:center;gap:2px;margin-top:2px;padding-right:44px}
+.st-row{display:flex;align-items:center;gap:2px;margin-top:2px}
 .st-ibtn{appearance:none;background:none;border:none;color:#fff;cursor:pointer;font:inherit;font-size:12px;line-height:1;padding:6px 7px;border-radius:5px;opacity:.92;display:inline-flex;align-items:center;justify-content:center}
 .st-ibtn:hover{background:rgba(255,255,255,.16);opacity:1}
+.st-ibtn:active{background:rgba(255,255,255,.28);transform:scale(.92)}
 .st-ibtn.on{color:#e5484d}
+.st-ibtn.is-off{opacity:.35;cursor:not-allowed}
+.st-ibtn.is-off:hover{background:none;opacity:.35}
 .st-time{font-size:11px;color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums;padding:0 6px}
 .st-spacer{flex:1}
-.st-speed{position:relative}
-.st-speed-menu{position:absolute;bottom:30px;right:0;background:rgba(24,24,26,.96);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:4px;display:flex;flex-direction:column;min-width:64px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.st-speed-menu button{appearance:none;background:none;border:none;color:#e8e8ea;font:inherit;font-size:12px;text-align:left;padding:5px 10px;border-radius:5px;cursor:pointer}
-.st-speed-menu button:hover{background:rgba(255,255,255,.12)}
-.st-speed-menu button.on{color:#e5484d}
+.st-setwrap{position:relative;display:inline-flex;align-items:center}
+.st-set{position:absolute;bottom:34px;right:0;width:228px;max-width:calc(100vw - 24px);box-sizing:border-box;background:rgba(24,24,26,.97);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:9px 10px 10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 10px 28px rgba(0,0,0,.5);color:#e8e8ea;z-index:2}
+.st-set-title{font-size:12px;font-weight:600;color:#fff}
+.st-set-label{font-size:11px;color:rgba(255,255,255,.6);margin-top:2px}
+.st-chips{display:flex;flex-wrap:wrap;gap:4px}
+.st-chip{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e8e8ea;font:inherit;font-size:11px;line-height:1;padding:5px 8px;border-radius:6px;cursor:pointer;transition:background .12s ease,border-color .12s ease,transform .08s ease}
+.st-chip:hover{background:rgba(255,255,255,.14)}
+.st-chip:active{transform:scale(.94)}
+.st-chip:hover{background:rgba(255,255,255,.14)}
+.st-chip.on{background:#e5484d;border-color:#e5484d;color:#fff;font-weight:600}
+.st-chip.on:active{transform:scale(.94)}
+.st-chip.is-off{opacity:.35;cursor:not-allowed}
+.st-chip.is-off:hover{background:rgba(255,255,255,.06)}
+.st-set-row{display:flex;align-items:center;gap:6px;margin-top:2px}
+.st-set-name{flex:1;font-size:12px;color:#e8e8ea}
+.st-set-hint{flex:none;font-size:11px;color:rgba(255,255,255,.55)}
+.st-switch{position:relative;width:34px;height:18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.12);cursor:pointer;padding:0;appearance:none;transition:background .15s ease}
+.st-switch-dot{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s ease}
+.st-switch.on{background:#e5484d;border-color:#e5484d}
+.st-switch.on .st-switch-dot{transform:translateX(16px)}
 .st-empty{color:#9aa0a6;font-size:12px;padding:16px;text-align:center;line-height:1.7}
 .st-list{max-height:34%;overflow:auto;border-top:1px solid var(--dsw-alias-border-l2);padding:6px}
 .st-item{display:flex;gap:6px;align-items:center;padding:4px 6px;border-radius:6px;font-size:12px}
@@ -153,6 +184,11 @@ window.__ModuleLoader__.load({
 
 		const RATE_KEY = "dsh-stream-tab:rate";
 		const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+		const ASPECT_KEY = "dsh-stream-tab:aspect";
+		/** `contain` = 适应（默认）, `cover` = 填充，其余是固定比例。 */
+		const ASPECTS = ["contain", "cover", "16:9", "4:3", "1:1"];
+		const ASPECT_LABELS = { contain: "适应", cover: "填充", "16:9": "16:9", "4:3": "4:3", "1:1": "1:1" };
+		const AUTONEXT_KEY = "dsh-stream-tab:autonext";
 		const HOLD_RATE = 3;
 		/** How long a direction key must stay down before it becomes a speed-up. */
 		const HOLD_DELAY_MS = 260;
@@ -174,39 +210,155 @@ window.__ModuleLoader__.load({
 			try { window.localStorage.setItem(RATE_KEY, String(rate)); } catch (e) {}
 		}
 
+		function readAspect() {
+			try {
+				const value = window.localStorage.getItem(ASPECT_KEY);
+				return ASPECTS.indexOf(value) >= 0 ? value : "contain";
+			} catch (e) {
+				return "contain";
+			}
+		}
+
+		function writeAspect(aspect) {
+			try { window.localStorage.setItem(ASPECT_KEY, aspect); } catch (e) {}
+		}
+
+		function readAutoNext() {
+			try {
+				return window.localStorage.getItem(AUTONEXT_KEY) === "1";
+			} catch (e) {
+				return false;
+			}
+		}
+
+		function writeAutoNext(on) {
+			try { window.localStorage.setItem(AUTONEXT_KEY, on ? "1" : "0"); } catch (e) {}
+		}
+
+		/** 数字前紧贴的字母只有像 `ep` / `第` 这样的集数前缀才认，`mp4`、`h264` 不算。 */
+		const EPISODE_PREFIX = /^(?:ep|episode|e|s|part|vol)$/i;
+
+		/**
+		 * 带签名的地址（`?sign=…&t=…`）换一个文件名签名就失效，服务端会 403。
+		 * 这种地址无法推断下一集：按钮直接禁用并说明原因，免得点出一堆打不开的地址。
+		 */
+		const SIGNED_QUERY = /(?:^|&)(?:sign|signature|sig|token|t|expire|expires|auth_key|key|md5|hash)=/i;
+
+		function isSignedUrl(url) {
+			const query = url.split("#")[0].split("?")[1];
+			return typeof query === "string" && SIGNED_QUERY.test(query);
+		}
+
+		/**
+		 * 从地址**路径**里找最后一个可当集数的数字段（`_01.mp4`、`ep12.m3u8`、`第3集`、`/12/`），
+		 * 位数原样保留，好让 01 → 02 而不是 01 → 2。只扫路径：`host:8088` 的端口和
+		 * 查询串里的 `t=1798664400` 都不算集数。数字后紧跟字母的（`1080p`、`mp4`）跳过。
+		 * 找不到返回 null。
+		 */
+		function findEpisode(url) {
+			if (typeof url !== "string" || url === "") return null;
+			const withoutQuery = url.split("#")[0].split("?")[0];
+			// Skip `scheme://host[:port]`, so a port never looks like an episode.
+			let pathStart = 0;
+			const schemeAt = withoutQuery.indexOf("://");
+			if (schemeAt >= 0) {
+				const slash = withoutQuery.indexOf("/", schemeAt + 3);
+				pathStart = slash < 0 ? withoutQuery.length : slash;
+			}
+			const path = withoutQuery.slice(pathStart);
+			const re = /\d+/g;
+			let found = null;
+			let match = re.exec(path);
+			while (match !== null) {
+				const start = match.index;
+				const end = start + match[0].length;
+				if (!/[0-9A-Za-z]/.test(path.charAt(end))) {
+					let prefix = "";
+					let i = start - 1;
+					while (i >= 0 && /[A-Za-z]/.test(path.charAt(i))) {
+						prefix = path.charAt(i) + prefix;
+						i -= 1;
+					}
+					// 前面不是字母（分隔符）就是独立的数字段；是字母则必须是集数前缀。
+					if (i === start - 1 || EPISODE_PREFIX.test(prefix)) {
+						found = { start: start + pathStart, end: end + pathStart, digits: match[0] };
+					}
+				}
+				match = re.exec(path);
+			}
+			return found;
+		}
+
+		const MAX_EPISODE_DIGITS = 9;
+
+		/** 上一集 / 下一集（step 为 ±1）；没有序号、地址带签名或会越界时返回空串。 */
+		function stepUrl(url, step) {
+			if (typeof url !== "string" || url === "") return "";
+			// A signed address only works for the file it was signed for.
+			if (isSignedUrl(url)) return "";
+			const found = findEpisode(url);
+			if (found === null) return "";
+			const value = Number(found.digits) + step;
+			if (!Number.isSafeInteger(value) || value < 0) return "";
+			const next = String(value).padStart(found.digits.length, "0");
+			if (next.length > MAX_EPISODE_DIGITS) return "";
+			return url.slice(0, found.start) + next + url.slice(found.end);
+		}
+
+		// 圆角播放三角：左边一条圆弧上，右侧顶点居中，和矮胖的直角三角相比重心更稳。
+		const PLAY_PATH = "M9.2 5.9c0-1 1.1-1.6 1.9-1.1l8.6 5.2c.8.5.8 1.6 0 2.1l-8.6 5.2c-.8.5-1.9-.1-1.9-1.1V5.9z";
+
+		const SVG_ICON = (...paths) => h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", "aria-hidden": "true" }, ...paths);
+		const SVG_ICON_LG = (...paths) => h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", "aria-hidden": "true" }, ...paths);
+		const FILL_PATH = (d) => h("path", { d, fill: "currentColor" });
+		const STROKE_PATH = (d, width) => h("path", { d, stroke: "currentColor", strokeWidth: width ?? 1.7, fill: "none", strokeLinecap: "round", strokeLinejoin: "round" });
+
 		/**
 		 * The player: an overlay control layer over a bare `<video>`, the way a
 		 * streaming site draws it. Native controls are off because they cannot be
 		 * styled, sit in a fixed strip, and look out of place in a narrow sidebar.
 		 */
-		function StreamStage({ url, onError }) {
+		function StreamStage({ url, onError, onNavigate }) {
 			const playerRef = react.useRef(null);
 			const videoRef = react.useRef(null);
 			const hlsRef = react.useRef(null);
 			const restoredRef = react.useRef(false);
+			const noRestoreRef = react.useRef(false);
+			const setWrapRef = react.useRef(null);
 			const lastActivity = react.useRef(Date.now());
 			// Arrow keys do two things: a tap seeks, a hold speeds up. The distinction
 			// is a delay: the timer arms the speed-up only after the key stays down.
 			const holdRef = react.useRef({ held: false, timer: null, key: null });
 			const [rate, setRate] = react.useState(readRate);
+			const [aspect, setAspect] = react.useState(readAspect);
+			const [autoNext, setAutoNext] = react.useState(readAutoNext);
 			const [playing, setPlaying] = react.useState(false);
 			const [time, setTime] = react.useState(0);
 			const [duration, setDuration] = react.useState(0);
 			const [buffered, setBuffered] = react.useState(0);
 			const [showUi, setShowUi] = react.useState(true);
 			const [pip, setPip] = react.useState(false);
-			const [speedOpen, setSpeedOpen] = react.useState(false);
+			const [setOpen, setSetOpen] = react.useState(false);
+			const [webFull, setWebFull] = react.useState(false);
 			const [muted, setMuted] = react.useState(false);
 			const [volume, setVolume] = react.useState(1);
 			const [speeding, setSpeeding] = react.useState(false);
 			const [notice, setNotice] = react.useState("");
 			const noticeTimer = react.useRef(null);
+			// The source effect re-runs on a URL change only, so the settings it reads
+			// are mirrored into refs: putting them in its dependency list would tear
+			// down and reload the stream on every toggle.
+			const autoNextRef = react.useRef(autoNext);
+			const setOpenRef = react.useRef(setOpen);
+			react.useEffect(() => { autoNextRef.current = autoNext; }, [autoNext]);
+			react.useEffect(() => { setOpenRef.current = setOpen; }, [setOpen]);
 
 			const isLive = !Number.isFinite(duration) || duration === 0;
 
 			// A watchdog instead of a one-shot timer: the overlay hides itself after
 			// IDLE_MS without activity while the picture is playing, even if some
-			// stray event re-armed a timer along the way.
+			// stray event re-armed a timer along the way. An open settings panel
+			// counts as activity, otherwise it would fade out under the cursor.
 			const poke = react.useCallback(() => {
 				lastActivity.current = Date.now();
 				setShowUi(true);
@@ -217,8 +369,8 @@ window.__ModuleLoader__.load({
 					const video = videoRef.current;
 					if (video === null) return;
 					if (video.paused) return;
+					if (setOpenRef.current) return;
 					if (Date.now() - lastActivity.current < IDLE_MS) return;
-					setSpeedOpen(false);
 					setShowUi(false);
 				}, 250);
 				return () => clearInterval(tick);
@@ -233,6 +385,25 @@ window.__ModuleLoader__.load({
 			react.useEffect(() => () => {
 				if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
 			}, []);
+
+			// 上一集 / 下一集：地址里的序号 ±1，交给标签页换 URL 走同一条播放路径。
+			const goEpisode = react.useCallback((step) => {
+				const next = stepUrl(url, step);
+				if (next === "" || typeof onNavigate !== "function") return false;
+				noRestoreRef.current = true;
+				const video = videoRef.current;
+				if (video !== null) { try { video.currentTime = 0; } catch (e) {} }
+				onNavigate(next);
+				return true;
+			}, [url, onNavigate]);
+
+			// Esc leaves web-fullscreen wherever the focus happens to be.
+			react.useEffect(() => {
+				if (!webFull) return undefined;
+				const onEsc = (ev) => { if (ev.key === "Escape") setWebFull(false); };
+				document.addEventListener("keydown", onEsc);
+				return () => document.removeEventListener("keydown", onEsc);
+			}, [webFull]);
 
 			// Wheel over the picture walks the volume. The listener is attached by hand
 			// because React's wheel handler is passive and could not stop the page from
@@ -261,6 +432,9 @@ window.__ModuleLoader__.load({
 				const video = videoRef.current;
 				if (video === null || url === "") return undefined;
 				let cancelled = false;
+				// A 上一集/下一集 switch starts at 0 even for a URL watched before.
+				const skipRestore = noRestoreRef.current;
+				noRestoreRef.current = false;
 
 				const detach = () => {
 					if (hlsRef.current !== null) {
@@ -274,6 +448,7 @@ window.__ModuleLoader__.load({
 				const restore = () => {
 					if (restoredRef.current) return;
 					restoredRef.current = true;
+					if (skipRestore) return;
 					const saved = readPosition(url);
 					if (saved === 0) return;
 					const total = video.duration;
@@ -303,6 +478,11 @@ window.__ModuleLoader__.load({
 				const onPause = () => { setPlaying(false); setShowUi(true); remember(); };
 				const onPip = () => setPip(document.pictureInPictureElement === video);
 				const onVolume = () => { setMuted(video.muted); setVolume(video.volume); };
+				// 自动切集：播完接下一集，地址里没有序号时只提示不动。
+				const onEnded = () => {
+					if (!autoNextRef.current) return;
+					if (!goEpisode(1)) flashNotice("没有下一集");
+				};
 
 				video.addEventListener("timeupdate", onTime);
 				video.addEventListener("loadedmetadata", onDuration);
@@ -313,6 +493,7 @@ window.__ModuleLoader__.load({
 				video.addEventListener("volumechange", onVolume);
 				video.addEventListener("enterpictureinpicture", onPip);
 				video.addEventListener("leavepictureinpicture", onPip);
+				video.addEventListener("ended", onEnded);
 				restoredRef.current = false;
 
 				const teardown = () => {
@@ -325,6 +506,7 @@ window.__ModuleLoader__.load({
 					video.removeEventListener("volumechange", onVolume);
 					video.removeEventListener("enterpictureinpicture", onPip);
 					video.removeEventListener("leavepictureinpicture", onPip);
+					video.removeEventListener("ended", onEnded);
 					detach();
 				};
 
@@ -383,9 +565,19 @@ window.__ModuleLoader__.load({
 			const pickRate = (value) => {
 				setRate(value);
 				writeRate(value);
-				setSpeedOpen(false);
 				const video = videoRef.current;
 				if (video !== null) video.playbackRate = holdRef.current.held ? value * HOLD_RATE : value;
+			};
+
+			const pickAspect = (value) => {
+				setAspect(value);
+				writeAspect(value);
+			};
+
+			const toggleAutoNext = () => {
+				const next = !autoNext;
+				setAutoNext(next);
+				writeAutoNext(next);
 			};
 
 			const togglePip = () => {
@@ -396,10 +588,19 @@ window.__ModuleLoader__.load({
 			};
 
 			const toggleFullscreen = () => {
-				const wrap = videoRef.current?.parentElement?.parentElement;
-				if (wrap === undefined || wrap === null) return;
-				if (document.fullscreenElement === wrap) document.exitFullscreen().catch(() => {});
-				else wrap.requestFullscreen().catch(() => {});
+				// 全屏对象是播放器本身（不含上面的地址栏），和网页全屏铺的是同一块画面。
+				const player = playerRef.current;
+				if (player === null) return;
+				if (document.fullscreenElement === player) document.exitFullscreen().catch(() => {});
+				else player.requestFullscreen().catch(() => {});
+			};
+
+			// 网页全屏：铺满页面本身（`position:fixed`），不走 Fullscreen API，Esc 退出。
+			const toggleWebFull = () => {
+				const next = !webFull;
+				setWebFull(next);
+				if (next) flashNotice("网页全屏 · Esc 退出");
+				poke();
 			};
 
 			const endHold = () => {
@@ -419,6 +620,7 @@ window.__ModuleLoader__.load({
 			const onKeyDown = (ev) => {
 				const video = videoRef.current;
 				if (video === null) return;
+				if (ev.key === "Escape" && webFull) { ev.preventDefault(); setWebFull(false); return; }
 				if (ev.key === " " || ev.key === "k") { ev.preventDefault(); toggle(); return; }
 				if (ev.key === "f") { ev.preventDefault(); toggleFullscreen(); return; }
 				if (ev.key === "m") {
@@ -482,27 +684,51 @@ window.__ModuleLoader__.load({
 			const played = duration > 0 ? Math.min(time / duration, 1) : 0;
 			const loadedRatio = duration > 0 ? Math.min(buffered / duration, 1) : 0;
 
+			const prevUrl = stepUrl(url, -1);
+			const nextUrl = stepUrl(url, 1);
+			const numbered = findEpisode(url) !== null;
+			const signed = isSignedUrl(url);
+			// Say exactly why a button is off: signed addresses cannot be guessed,
+			// and a URL without a number has no neighbour either.
+			const blocked = signed ? "地址带签名参数，换集需要重新获取地址" : (!numbered ? "地址里没有序号，无法推断" : "");
+			const prevTitle = blocked !== "" ? `${blocked}上一集` : (prevUrl === "" ? "已经是第一集" : "上一集");
+			const nextTitle = blocked !== "" ? `${blocked}下一集` : (nextUrl === "" ? "已经是最后一集" : "下一集");
+
 			return h("div", {
 				ref: playerRef,
-				className: "st-player" + (showUi ? "" : " is-hidden"),
+				className: "st-player" + (webFull ? " st-web-full" : "") + (showUi ? "" : " is-hidden"),
 				tabIndex: 0,
 				onKeyDown, onKeyUp, onBlur: endHold,
 				onMouseMove: poke,
-				onMouseLeave: () => setShowUi(false),
+				onMouseLeave: () => {
+					// 设置面板开着就把控制栏留着，否则鼠标一离开面板就跟着消失了。
+					if (setOpenRef.current) return;
+					setShowUi(false);
+				},
+				onPointerDown: (ev) => {
+					// Clicking the picture closes the settings panel; clicking inside it does not.
+					if (!setOpen) return;
+					const wrap = setWrapRef.current;
+					if (wrap !== null && ev.target instanceof Node && wrap.contains(ev.target)) return;
+					setSetOpen(false);
+				},
 			},
-				h("video", {
-					ref: videoRef,
-					playsInline: true,
-					preload: "metadata",
-					onClick: () => { toggle(); poke(); },
-					onDoubleClick: toggleFullscreen,
-				}),
+				h("div", { className: "st-fit" },
+					h("video", {
+						ref: videoRef,
+						playsInline: true,
+						preload: "metadata",
+						"data-fit": aspect,
+						onClick: () => { toggle(); poke(); },
+						onDoubleClick: toggleFullscreen,
+					})),
 				playing ? null : h("button", {
 					type: "button",
 					className: "st-bigplay",
 					onClick: () => { toggle(); poke(); },
 					title: "播放",
-				}, h("svg", { width: 26, height: 26, viewBox: "0 0 24 24", "aria-hidden": "true" },
+					"aria-label": "播放",
+				}, h("svg", { width: 28, height: 28, viewBox: "0 0 24 24", "aria-hidden": "true" },
 					h("path", { d: "M8 5.5v13l11-6.5z", fill: "currentColor" }))),
 				speeding ? h("div", { className: "st-speed-badge" },
 					h("span", { className: "st-speed-chev" }, "▶▶"), ` ${HOLD_RATE}× 加速中`) : null,
@@ -530,10 +756,34 @@ window.__ModuleLoader__.load({
 						h("div", { className: "st-track-played", style: { width: `${played * 100}%` } }),
 						isLive ? null : h("div", { className: "st-knob", style: { left: `${played * 100}%` } })),
 					h("div", { className: "st-row" },
-						h("button", { type: "button", className: "st-ibtn", onClick: () => { toggle(); poke(); }, title: playing ? "暂停" : "播放" },
-							playing
-								? h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: "M7 5h4v14H7zM13 5h4v14h-4z", fill: "currentColor" }))
-								: h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", "aria-hidden": "true" }, h("path", { d: "M8 5.5v13l11-6.5z", fill: "currentColor" }))),
+						h("button", {
+							type: "button", className: "st-ibtn",
+							onClick: () => { toggle(); poke(); },
+							title: playing ? "暂停" : "播放",
+							"aria-label": playing ? "暂停" : "播放",
+						}, playing
+							? SVG_ICON_LG(h("rect", { x: 7.1, y: 5.2, width: 3.6, height: 13.6, rx: 1.5, fill: "currentColor" }), h("rect", { x: 13.3, y: 5.2, width: 3.6, height: 13.6, rx: 1.5, fill: "currentColor" }))
+							: SVG_ICON_LG(FILL_PATH(PLAY_PATH))),
+						h("button", {
+							type: "button",
+							className: "st-ibtn" + (prevUrl === "" ? " is-off" : ""),
+							onClick: () => { if (!goEpisode(-1)) flashNotice(prevTitle); poke(); },
+							title: prevTitle,
+							"aria-label": prevTitle,
+							"aria-disabled": prevUrl === "" ? "true" : "false",
+						}, SVG_ICON(
+							FILL_PATH("M7 6h2.2v12H7z"),
+							FILL_PATH("M19 6v12l-8.6-6z"))),
+						h("button", {
+							type: "button",
+							className: "st-ibtn" + (nextUrl === "" ? " is-off" : ""),
+							onClick: () => { if (!goEpisode(1)) flashNotice(nextTitle); poke(); },
+							title: nextTitle,
+							"aria-label": nextTitle,
+							"aria-disabled": nextUrl === "" ? "true" : "false",
+						}, SVG_ICON(
+							FILL_PATH("M5 6v12l8.6-6z"),
+							FILL_PATH("M14.8 6H17v12h-2.2z"))),
 						h("div", { className: "st-volgroup" },
 						h("button", {
 							type: "button", className: "st-ibtn" + (muted ? " on" : ""),
@@ -568,23 +818,63 @@ window.__ModuleLoader__.load({
 								setMuted(next === 0);
 							},
 						})),
-						h("span", { className: "st-time" }, isLive ? "直播" : `${clock(time)} / ${clock(duration)}`),
+						h("span", { className: "st-time", title: "播放进度" }, isLive ? "直播" : `${clock(time)} / ${clock(duration)}`),
 						h("div", { className: "st-spacer" }),
-						h("div", { className: "st-speed" },
+						h("div", { className: "st-setwrap", ref: setWrapRef },
 							h("button", {
-								type: "button", className: "st-ibtn", onClick: () => { setSpeedOpen((open) => !open); poke(); },
-								title: "播放速度",
-							}, `${rate}×`),
-							speedOpen ? h("div", { className: "st-speed-menu" },
-								RATES.map((value) => h("button", {
+								type: "button", className: "st-ibtn" + (setOpen ? " on" : ""),
+								onClick: () => { setSetOpen((open) => !open); poke(); },
+								title: "设置", "aria-label": "设置", "aria-expanded": setOpen ? "true" : "false",
+							}, SVG_ICON(
+								h("circle", { cx: 12, cy: 12, r: 3.1, stroke: "currentColor", strokeWidth: 1.6, fill: "none" }),
+								STROKE_PATH("M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z", 1.5))),
+							setOpen ? h("div", { className: "st-set", role: "dialog", "aria-label": "播放设置" },
+								h("div", { className: "st-set-title" }, "播放设置"),
+								h("div", { className: "st-set-label" }, "播放速度"),
+								h("div", { className: "st-chips" }, RATES.map((value) => h("button", {
 									key: value, type: "button",
-									className: value === rate ? "on" : "",
+									className: "st-chip" + (value === rate ? " on" : ""),
+									title: `播放速度 ${value}×`,
 									onClick: () => pickRate(value),
-								}, `${value}×`))) : null),
-						h("button", { type: "button", className: "st-ibtn" + (pip ? " on" : ""), onClick: togglePip, title: "画中画" }, "PiP"),
-						h("button", { type: "button", className: "st-ibtn", onClick: toggleFullscreen, title: "全屏" },
-							h("svg", { width: 15, height: 15, viewBox: "0 0 24 24", "aria-hidden": "true" },
-								h("path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", stroke: "currentColor", strokeWidth: 1.8, fill: "none", strokeLinecap: "round" }))))));
+								}, `${value}×`))),
+								h("div", { className: "st-set-label" }, "画面比例"),
+								h("div", { className: "st-chips" }, ASPECTS.map((value) => h("button", {
+									key: value, type: "button",
+									className: "st-chip" + (value === aspect ? " on" : ""),
+									title: `画面比例：${ASPECT_LABELS[value]}`,
+									onClick: () => pickAspect(value),
+								}, ASPECT_LABELS[value]))),
+								h("div", { className: "st-set-row" },
+									h("span", { className: "st-set-name", title: "播完一集自动播下一集" }, "自动切集"),
+									h("button", {
+										type: "button",
+										className: "st-switch" + (autoNext ? " on" : ""),
+										role: "switch",
+										"aria-checked": autoNext ? "true" : "false",
+										"aria-label": "自动切集",
+										title: autoNext ? "自动切集：开" : "自动切集：关",
+										onClick: toggleAutoNext,
+									}, h("span", { className: "st-switch-dot" })))) : null),
+
+						h("button", {
+							type: "button", className: "st-ibtn" + (pip ? " on" : ""),
+							onClick: togglePip, title: "画中画", "aria-label": "画中画",
+						}, SVG_ICON(
+							h("rect", { x: 3, y: 5, width: 18, height: 14, rx: 2.5, stroke: "currentColor", strokeWidth: 1.7, fill: "none" }),
+							h("rect", { x: 12, y: 12, width: 7, height: 4, rx: 1, fill: "currentColor" }))),
+						h("button", {
+							type: "button", className: "st-ibtn" + (webFull ? " on" : ""),
+							onClick: toggleWebFull,
+							title: webFull ? "退出网页全屏（Esc）" : "网页全屏（铺满页面）",
+							"aria-label": webFull ? "退出网页全屏" : "网页全屏",
+						}, SVG_ICON(
+							h("rect", { x: 2.5, y: 4.5, width: 19, height: 15, rx: 2, stroke: "currentColor", strokeWidth: 1.6, fill: "none" }),
+							h("rect", { x: 5.5, y: 7.5, width: 13, height: 9, rx: 1, fill: "currentColor" }))),
+						h("button", {
+							type: "button", className: "st-ibtn",
+							onClick: toggleFullscreen,
+							title: "全屏（整屏）", "aria-label": "全屏",
+						}, SVG_ICON(STROKE_PATH("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", 1.8))))));
 		}
 
 		/**
@@ -601,7 +891,6 @@ window.__ModuleLoader__.load({
 			const [playing, setPlaying] = react.useState("");
 			const [error, setError] = react.useState("");
 			const [loaded, setLoaded] = react.useState(false);
-
 			const persist = react.useCallback((lastUrl) => {
 				fetch(LINKS_URL, {
 					method: "POST",
@@ -610,6 +899,17 @@ window.__ModuleLoader__.load({
 					body: JSON.stringify({ links: [], lastUrl: lastUrl ?? "" }),
 				}).catch(() => {});
 			}, []);
+
+			// The one place that changes the stream: the field, 上一集/下一集 and
+			// 自动切集 all go through it, so the URL field and the saved last URL
+			// stay in step with what is on screen.
+			const navigate = react.useCallback((next) => {
+				setError("");
+				setPlaying(next);
+				persist(next);
+				const field = inputRef.current;
+				if (field !== null) field.value = next;
+			}, [persist]);
 
 			react.useEffect(() => {
 				styleOnce();
@@ -653,13 +953,19 @@ window.__ModuleLoader__.load({
 						spellCheck: false,
 						onKeyDown: (ev) => { if (ev.key === "Enter") open(); },
 					}),
-					h("button", { className: "st-btn st-btn-main", type: "button", onClick: open }, "播放")),
+					h("button", {
+						className: "st-btn st-btn-main st-btn-play",
+						type: "button",
+						onClick: open,
+						title: "播放这个地址",
+						"aria-label": "播放",
+					}, SVG_ICON_LG(FILL_PATH(PLAY_PATH)))),
 				error !== "" ? h("div", { className: "st-err" }, error) : null,
 				playing === ""
 					? h("div", { className: "st-stage" }, h("div", { className: "st-empty" },
 						loaded ? "粘贴一个串流地址，点「播放」。" : "加载中…",
 						h("br"), "m3u8 用内置 hls.js 播放；mp4 / webm 走浏览器原生播放器。"))
-					: h(StreamStage, { url: playing, onError: setError }));
+					: h(StreamStage, { url: playing, onError: setError, onNavigate: navigate }));
 		}
 
 		function apply(ctx) {
@@ -685,7 +991,7 @@ window.__ModuleLoader__.load({
 		exports.name = name;
 		exports.inject = inject;
 		exports.apply = apply;
-		exports.__test = { StreamTab, isHls };
+		exports.__test = { StreamTab, StreamStage, isHls, findEpisode, stepUrl };
 		return module.exports;
 	}
 });
