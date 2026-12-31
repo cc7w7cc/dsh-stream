@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
 .st-fit video{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 /* 比例用容器单位量，所以量的是这一层而不是 .st-player：给 .st-player 加
    container-type 会让它成为 fixed 后代的包含块，网页全屏就铺不满页面了。 */
-.st-fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size}
+.st-fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .st-fit video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
 .st-fit video[data-fit="cover"]{object-fit:cover}
 /* 固定比例：盒子按比例居中，画面用 fill 拉伸填满这个盒子——只改盒子不改 object-fit
@@ -71,7 +71,12 @@ window.__ModuleLoader__.load({
 .st-track:hover .st-track-loaded,.st-track:hover .st-track-played{height:5px}
 .st-knob{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0;transition:opacity .12s ease}
 .st-track:hover .st-knob{opacity:1}
-@media (hover:none){.st-track{height:22px}.st-track::before{height:4px}.st-track-loaded,.st-track-played{height:4px}.st-knob{opacity:1;width:14px;height:14px}}
+@media (hover:none){.st-track{height:24px}.st-track::before{height:4px}.st-track-loaded,.st-track-played{height:4px}.st-knob{opacity:1;width:14px;height:14px}
+.st-row{gap:4px}
+.st-ibtn{padding:10px 11px}
+.st-time{font-size:12px}
+.st-chip{padding:8px 12px;font-size:12px}
+.st-ui{padding:38px 12px 10px}}
 .st-row{display:flex;align-items:center;gap:2px;margin-top:2px}
 .st-ibtn{appearance:none;background:none;border:none;color:#fff;cursor:pointer;font:inherit;font-size:12px;line-height:1;padding:6px 7px;border-radius:5px;opacity:.92;display:inline-flex;align-items:center;justify-content:center}
 .st-ibtn:hover{background:rgba(255,255,255,.16);opacity:1}
@@ -652,7 +657,7 @@ window.__ModuleLoader__.load({
 				if (ev.pointerType === "mouse") return;
 				const video = videoRef.current;
 				if (video === null) return;
-				const rect = video.getBoundingClientRect();
+				const rect = (ev.currentTarget instanceof Element ? ev.currentTarget : video).getBoundingClientRect();
 				const press = pressRef.current;
 				if (press.timer !== null) return;
 				press.pointerId = ev.pointerId;
@@ -676,7 +681,7 @@ window.__ModuleLoader__.load({
 					setSpeeding(true);
 					const target = videoRef.current;
 					if (target !== null) target.playbackRate = rate * HOLD_RATE;
-				}, HOLD_DELAY_MS + 100);
+				}, HOLD_DELAY_MS);
 			};
 			const moveTouchHold = (ev) => {
 				if (ev.pointerType === "mouse") return;
@@ -687,7 +692,7 @@ window.__ModuleLoader__.load({
 				const dx = ev.clientX - press.startX;
 				const dy = ev.clientY - press.startY;
 				if (press.mode === null) {
-					if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
+					if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
 					press.mode = Math.abs(dx) > Math.abs(dy) ? "seek" : press.left ? "brightness" : "volume";
 					press.suppressClick = true;
 					if (press.timer !== null) { clearTimeout(press.timer); press.timer = null; }
@@ -709,14 +714,14 @@ window.__ModuleLoader__.load({
 					return;
 				}
 				if (press.mode === "brightness") {
-					const value = Math.min(Math.max(press.startBrightness - (dy / press.height) * 1.6, 0.2), 1.8);
+					const value = Math.min(Math.max(press.startBrightness - (dy / press.height) * 2.4, 0.2), 1.8);
 					brightnessRef.current = value;
 					setBrightness(value);
 					flashNotice(`亮度 ${Math.round(value * 100)}%`);
 					return;
 				}
 				// volume
-				const next = Math.min(Math.max(press.startVolume - (dy / press.height) * 1.6, 0), 1);
+				const next = Math.min(Math.max(press.startVolume - (dy / press.height) * 2.4, 0), 1);
 				video.volume = next;
 				video.muted = next === 0;
 				setVolume(next);
@@ -837,19 +842,21 @@ window.__ModuleLoader__.load({
 					poke();
 				},
 			},
-				h("div", { className: "st-fit" },
+				h("div", {
+					className: "st-fit",
+					onPointerDown: startTouchHold,
+					onPointerMove: moveTouchHold,
+					onPointerUp: endTouchHold,
+					onPointerCancel: endTouchHold,
+					onPointerLeave: endTouchHold,
+					onContextMenu: (ev) => ev.preventDefault(),
+				},
 					h("video", {
 						ref: videoRef,
 						playsInline: true,
 						preload: "metadata",
 						"data-fit": aspect,
 						style: brightness !== 1 ? { filter: `brightness(${brightness})` } : undefined,
-						onPointerDown: startTouchHold,
-						onPointerMove: moveTouchHold,
-						onPointerUp: endTouchHold,
-						onPointerCancel: endTouchHold,
-						onPointerLeave: endTouchHold,
-						onContextMenu: (ev) => ev.preventDefault(),
 						onClick: (ev) => {
 							if (pressRef.current.suppressClick) return;
 							// 点中间 = 播放/暂停；点其它位置 = 显示/隐藏控制栏。
