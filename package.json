@@ -1,8 +1,8 @@
 {
-  "name": "dsh-stream-tab",
+  "name": "dsh-stream",
   "version": "0.1.0",
   "type": "module",
-  "description": "DeepSeek Harness 插件：在右侧栏加一个视频串流标签页（m3u8 / mp4 / http），模型干活时可以在旁边看",
+  "description": "DeepSeek Harness 插件：右侧栏视频播放器（m3u8 / mp4 / webm），切会话不中断、支持全屏、倍速、画面比例、自动切集",
   "main": "lib/index.js",
   "license": "MIT",
   "exports": {
@@ -16,6 +16,7 @@
     "client",
     "cordis.patch.yml",
     "README.md",
+    "DEVELOPMENT.md",
     "LICENSE"
   ],
   "dsh": {
@@ -32,11 +33,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cc7w7cc/dsh-stream-tab.git"
+    "url": "git+https://github.com/cc7w7cc/dsh-stream.git"
   },
-  "homepage": "https://github.com/cc7w7cc/dsh-stream-tab#readme",
+  "homepage": "https://github.com/cc7w7cc/dsh-stream#readme",
   "bugs": {
-    "url": "https://github.com/cc7w7cc/dsh-stream-tab/issues"
+    "url": "https://github.com/cc7w7cc/dsh-stream/issues"
   },
   "keywords": [
     "dsh",

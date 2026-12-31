@@ -1,24 +1,24 @@
-// dsh-stream-tab client half — a right-sidebar tab that plays a network stream.
+// dsh-stream client half — a right-sidebar tab that plays a network stream.
 //
 // The tab is a real right-sidebar page (kind `stream-video`), so it docks beside
 // Files/Documents, survives Session switches (`keepMounted`), and keeps playing
 // while the model works. HLS (`m3u8`) is handled by the hls.js build the Host
 // serves at /dsh-stream/hls.js; everything else goes straight into <video>.
 window.__ModuleLoader__.load({
-	id: "dsh-stream-tab",
+	id: "dsh-stream",
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;
 		var react = require("react");
 		var h = react.createElement;
 
-		const name = "stream-tab-client";
+		const name = "stream-client";
 		// `sidebarRightTabs` registers the page type and `sidebarRight` opens it;
 		// both are Client services, so they must be declared or the property get
 		// throws before apply() can run.
 		const inject = ["slots", "sidebarRightTabs", "sidebarRight"];
 		const KIND = "stream-video";
-		const TAB_ID = "dsh-stream-tab/stream";
+		const TAB_ID = "dsh-stream/stream";
 		const HLS_URL = "/dsh-stream/hls.js";
 		const LINKS_URL = "/dsh-stream/links";
 
@@ -111,9 +111,9 @@ window.__ModuleLoader__.load({
 `;
 
 		function styleOnce() {
-			if (document.getElementById("dsh-stream-tab-style") !== null) return;
+			if (document.getElementById("dsh-stream-style") !== null) return;
 			const el = document.createElement("style");
-			el.id = "dsh-stream-tab-style";
+			el.id = "dsh-stream-style";
 			el.textContent = CSS;
 			document.head.appendChild(el);
 		}
@@ -159,7 +159,25 @@ window.__ModuleLoader__.load({
 
 		// Playback position, per URL, in this browser. A refresh then resumes where
 		// the viewer stopped instead of dragging the timeline again.
-		const POS_KEY = "dsh-stream-tab:position";
+		// 插件之前叫 dsh-stream-tab，把旧的 localStorage 键迁过来一次。
+		(function migrateStorage() {
+			try {
+				const store = window.localStorage;
+				if (store === undefined || store === null) return;
+				const legacy = [];
+				for (let i = 0; i < store.length; i++) {
+					const key = store.key(i);
+					if (typeof key === "string" && key.startsWith("dsh-stream-tab:")) legacy.push(key);
+				}
+				for (const key of legacy) {
+					const next = key.replace("dsh-stream-tab:", "dsh-stream:");
+					if (store.getItem(next) === null) store.setItem(next, store.getItem(key));
+					store.removeItem(key);
+				}
+			} catch (e) { /* storage blocked */ }
+		})();
+
+		const POS_KEY = "dsh-stream:position";
 
 		function readPosition(url) {
 			try {
@@ -182,13 +200,13 @@ window.__ModuleLoader__.load({
 			} catch (e) {}
 		}
 
-		const RATE_KEY = "dsh-stream-tab:rate";
+		const RATE_KEY = "dsh-stream:rate";
 		const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
-		const ASPECT_KEY = "dsh-stream-tab:aspect";
+		const ASPECT_KEY = "dsh-stream:aspect";
 		/** `contain` = 适应（默认）, `cover` = 填充，其余是固定比例。 */
 		const ASPECTS = ["contain", "cover", "16:9", "4:3", "1:1"];
 		const ASPECT_LABELS = { contain: "适应", cover: "填充", "16:9": "16:9", "4:3": "4:3", "1:1": "1:1" };
-		const AUTONEXT_KEY = "dsh-stream-tab:autonext";
+		const AUTONEXT_KEY = "dsh-stream:autonext";
 		const HOLD_RATE = 3;
 		/** How long a direction key must stay down before it becomes a speed-up. */
 		const HOLD_DELAY_MS = 260;
@@ -972,11 +990,11 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => {
 				const tabs = ctx.sidebarRightTabs;
 				if (tabs === undefined || typeof tabs.register !== "function") {
-					console.error("[stream-tab] sidebarRightTabs is unavailable");
+					console.error("[stream] sidebarRightTabs is unavailable");
 					return () => {};
 				}
 				return tabs.register(streamDefinition());
-			}, "stream-tab: page type");
+			}, "stream: page type");
 
 			ctx.inject(["slots"], (scope) => {
 				if (!scope || !scope.slots || typeof scope.slots.register !== "function") return;

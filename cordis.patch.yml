@@ -2,5 +2,5 @@
 # registers the right-sidebar page type from its own `dsh.client` entry, so no
 # shipped row has to be overridden here.
 - insert:
-    - id: stream-tab
-      name: 'dsh-stream-tab'
+    - id: stream
+      name: 'dsh-stream'
