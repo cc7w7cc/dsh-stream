@@ -42,7 +42,7 @@ window.__ModuleLoader__.load({
 .st-vol::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.4)}
 .st-vol::-moz-range-thumb{width:10px;height:10px;border:none;border-radius:50%;background:#fff}
 .st-player{position:relative;flex:1;min-height:0;background:#000;outline:none;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-.st-fit video{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.st-fit video{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 /* 比例用容器单位量，所以量的是这一层而不是 .st-player：给 .st-player 加
    container-type 会让它成为 fixed 后代的包含块，网页全屏就铺不满页面了。 */
 .st-fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size}
@@ -351,6 +351,7 @@ window.__ModuleLoader__.load({
 			const holdRef = react.useRef({ held: false, timer: null, key: null });
 			// 触屏长按快进：pointerdown 起计时，松手恢复；长按触发后抑制这次 click。
 			const pressRef = react.useRef({ pointerId: null, suppressClick: false, timer: null });
+			const brightnessRef = react.useRef(1);
 			const [rate, setRate] = react.useState(readRate);
 			const [aspect, setAspect] = react.useState(readAspect);
 			const [autoNext, setAutoNext] = react.useState(readAutoNext);
@@ -360,6 +361,7 @@ window.__ModuleLoader__.load({
 			const [buffered, setBuffered] = react.useState(0);
 			const [showUi, setShowUi] = react.useState(true);
 			const [scrub, setScrub] = react.useState(null);
+			const [brightness, setBrightness] = react.useState(1);
 			const [pip, setPip] = react.useState(false);
 			const [setOpen, setSetOpen] = react.useState(false);
 			const [webFull, setWebFull] = react.useState(false);
@@ -645,7 +647,7 @@ window.__ModuleLoader__.load({
 			};
 
 			// 触屏手势：按住不动 = 3× 快进；横向滑动 = 拖动进度（进度条跟着手指走）；
-			// 轻点 = 显示控制栏 / 播放暂停。
+			// 左半边上下 = 亮度，右半边上下 = 音量；轻点 = 显示/隐藏控制栏；点中间 = 播放/暂停。
 			const startTouchHold = (ev) => {
 				if (ev.pointerType === "mouse") return;
 				const video = videoRef.current;
@@ -656,14 +658,19 @@ window.__ModuleLoader__.load({
 				press.pointerId = ev.pointerId;
 				press.suppressClick = false;
 				press.startX = ev.clientX;
+				press.startY = ev.clientY;
 				press.startTime = video.currentTime;
 				press.duration = video.duration;
 				press.width = Math.max(rect.width, 1);
-				press.seeking = false;
+				press.height = Math.max(rect.height, 1);
+				press.left = ev.clientX < rect.left + rect.width / 2;
+				press.startVolume = video.muted ? 0 : video.volume;
+				press.startBrightness = brightnessRef.current;
+				press.mode = null;
 				try { video.setPointerCapture?.(ev.pointerId); } catch (e) {}
 				press.timer = setTimeout(() => {
 					press.timer = null;
-					if (press.seeking) return;
+					if (press.mode !== null) return;
 					press.suppressClick = true;
 					holdRef.current.held = true;
 					setSpeeding(true);
@@ -678,9 +685,10 @@ window.__ModuleLoader__.load({
 				const video = videoRef.current;
 				if (video === null) return;
 				const dx = ev.clientX - press.startX;
-				if (!press.seeking) {
-					if (Math.abs(dx) < 12) return;
-					press.seeking = true;
+				const dy = ev.clientY - press.startY;
+				if (press.mode === null) {
+					if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
+					press.mode = Math.abs(dx) > Math.abs(dy) ? "seek" : press.left ? "brightness" : "volume";
 					press.suppressClick = true;
 					if (press.timer !== null) { clearTimeout(press.timer); press.timer = null; }
 					if (holdRef.current.held) {
@@ -690,13 +698,30 @@ window.__ModuleLoader__.load({
 					}
 					poke();
 				}
-				const dur = Number.isFinite(press.duration) && press.duration > 0 ? press.duration : video.duration;
-				if (!Number.isFinite(dur) || dur <= 0) return;
-				const target = Math.min(Math.max(press.startTime + (dx / press.width) * dur, 0), dur);
-				video.currentTime = target;
-				setTime(target);
-				setScrub(target / dur);
-				flashNotice(`${clock(target)} / ${clock(dur)}`);
+				if (press.mode === "seek") {
+					const dur = Number.isFinite(press.duration) && press.duration > 0 ? press.duration : video.duration;
+					if (!Number.isFinite(dur) || dur <= 0) return;
+					const target = Math.min(Math.max(press.startTime + (dx / press.width) * dur, 0), dur);
+					video.currentTime = target;
+					setTime(target);
+					setScrub(target / dur);
+					flashNotice(`${clock(target)} / ${clock(dur)}`);
+					return;
+				}
+				if (press.mode === "brightness") {
+					const value = Math.min(Math.max(press.startBrightness - (dy / press.height) * 1.6, 0.2), 1.8);
+					brightnessRef.current = value;
+					setBrightness(value);
+					flashNotice(`亮度 ${Math.round(value * 100)}%`);
+					return;
+				}
+				// volume
+				const next = Math.min(Math.max(press.startVolume - (dy / press.height) * 1.6, 0), 1);
+				video.volume = next;
+				video.muted = next === 0;
+				setVolume(next);
+				setMuted(next === 0);
+				flashNotice(`音量 ${Math.round(next * 100)}%`);
 			};
 			const endTouchHold = (ev) => {
 				const press = pressRef.current;
@@ -705,10 +730,10 @@ window.__ModuleLoader__.load({
 				press.pointerId = null;
 				if (press.timer !== null) { clearTimeout(press.timer); press.timer = null; }
 				if (holdRef.current.held) endHold();
-				if (press.seeking) {
-					press.seeking = false;
+				if (press.mode === "seek") {
 					window.setTimeout(() => { setScrub(null); }, 150);
 				}
+				press.mode = null;
 				window.setTimeout(() => { pressRef.current.suppressClick = false; }, 400);
 			};
 
@@ -802,12 +827,14 @@ window.__ModuleLoader__.load({
 					setShowUi(false);
 				},
 				onPointerDown: (ev) => {
-					poke();
 					// Clicking the picture closes the settings panel; clicking inside it does not.
-					if (!setOpen) return;
-					const wrap = setWrapRef.current;
-					if (wrap !== null && ev.target instanceof Node && wrap.contains(ev.target)) return;
-					setSetOpen(false);
+					if (setOpen) {
+						const wrap = setWrapRef.current;
+						if (!(wrap !== null && ev.target instanceof Node && wrap.contains(ev.target))) setSetOpen(false);
+					}
+					// 视频上的点击由 click 处理显示/隐藏；其它位置按下就唤醒控制栏。
+					if (ev.target instanceof HTMLVideoElement) return;
+					poke();
 				},
 			},
 				h("div", { className: "st-fit" },
@@ -816,16 +843,25 @@ window.__ModuleLoader__.load({
 						playsInline: true,
 						preload: "metadata",
 						"data-fit": aspect,
+						style: brightness !== 1 ? { filter: `brightness(${brightness})` } : undefined,
 						onPointerDown: startTouchHold,
 						onPointerMove: moveTouchHold,
 						onPointerUp: endTouchHold,
 						onPointerCancel: endTouchHold,
 						onPointerLeave: endTouchHold,
 						onContextMenu: (ev) => ev.preventDefault(),
-						onClick: () => {
+						onClick: (ev) => {
 							if (pressRef.current.suppressClick) return;
-							// 单击画面只把进度条/控制栏叫出来，不暂停；暂停/播放用底部按钮（或空格）。
-							poke();
+							// 点中间 = 播放/暂停；点其它位置 = 显示/隐藏控制栏。
+							const player = playerRef.current;
+							if (player !== null) {
+								const rect = player.getBoundingClientRect();
+								const midX = rect.left + rect.width / 2;
+								const midY = rect.top + rect.height / 2;
+								const inCenter = Math.abs(ev.clientX - midX) < rect.width * 0.22 && Math.abs(ev.clientY - midY) < rect.height * 0.22;
+								if (inCenter) { toggle(); poke(); return; }
+							}
+							if (showUi) { setShowUi(false); } else { poke(); }
 						},
 						onDoubleClick: toggleFullscreen,
 					})),
