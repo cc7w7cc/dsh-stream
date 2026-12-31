@@ -824,9 +824,8 @@ window.__ModuleLoader__.load({
 						onContextMenu: (ev) => ev.preventDefault(),
 						onClick: () => {
 							if (pressRef.current.suppressClick) return;
-							// 控制栏隐藏时，点画面先把它叫出来，不直接暂停。
-							if (!showUi) { poke(); return; }
-							toggle(); poke();
+							// 单击画面只把进度条/控制栏叫出来，不暂停；暂停/播放用底部按钮（或空格）。
+							poke();
 						},
 						onDoubleClick: toggleFullscreen,
 					})),
