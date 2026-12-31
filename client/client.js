@@ -70,6 +70,10 @@ window.__ModuleLoader__.load({
 .st-track-played{position:absolute;left:0;height:3px;border-radius:2px;background:#e5484d}
 .st-track:hover .st-track-loaded,.st-track:hover .st-track-played{height:5px}
 .st-knob{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0;transition:opacity .12s ease}
+.st-knob.is-scrub{opacity:1;transform:translateX(-50%) scale(1.35);filter:blur(.4px);box-shadow:0 0 14px 4px rgba(255,255,255,.55),0 0 0 1px rgba(0,0,0,.25);transition:left .04s linear,transform .12s ease,box-shadow .12s ease}
+.st-knob-glow{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(-50%);filter:blur(5px);opacity:0;pointer-events:none;transition:left .26s cubic-bezier(.22,.61,.36,1),opacity .18s ease}
+.st-knob-glow.is-scrub{opacity:.75}
+.st-track-played{transition:width .12s linear}
 .st-track:hover .st-knob{opacity:1}
 @media (hover:none){.st-track{height:24px}.st-track::before{height:4px}.st-track-loaded,.st-track-played{height:4px}.st-knob{opacity:1;width:14px;height:14px}
 .st-row{gap:4px}
@@ -357,6 +361,8 @@ window.__ModuleLoader__.load({
 			// 触屏长按快进：pointerdown 起计时，松手恢复；长按触发后抑制这次 click。
 			const pressRef = react.useRef({ pointerId: null, suppressClick: false, timer: null });
 			const brightnessRef = react.useRef(1);
+			// 记录最近一次按下是鼠标还是触屏：鼠标点击沿用桌面行为（切换播放），触屏才用手机那套。
+			const lastPointerRef = react.useRef('mouse');
 			const [rate, setRate] = react.useState(readRate);
 			const [aspect, setAspect] = react.useState(readAspect);
 			const [autoNext, setAutoNext] = react.useState(readAutoNext);
@@ -654,9 +660,12 @@ window.__ModuleLoader__.load({
 			// 触屏手势：按住不动 = 3× 快进；横向滑动 = 拖动进度（进度条跟着手指走）；
 			// 左半边上下 = 亮度，右半边上下 = 音量；轻点 = 显示/隐藏控制栏；点中间 = 播放/暂停。
 			const startTouchHold = (ev) => {
+				lastPointerRef.current = ev.pointerType || 'mouse';
 				if (ev.pointerType === "mouse") return;
 				const video = videoRef.current;
 				if (video === null) return;
+				// 手势在画面内处理，不再冒泡到根节点（根节点的 pointerdown 会 poke 出底部控制栏）。
+				ev.stopPropagation();
 				const rect = (ev.currentTarget instanceof Element ? ev.currentTarget : video).getBoundingClientRect();
 				const press = pressRef.current;
 				if (press.timer !== null) return;
@@ -692,15 +701,17 @@ window.__ModuleLoader__.load({
 				const dx = ev.clientX - press.startX;
 				const dy = ev.clientY - press.startY;
 				if (press.mode === null) {
-					if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
-					press.mode = Math.abs(dx) > Math.abs(dy) ? "seek" : press.left ? "brightness" : "volume";
+					const adx = Math.abs(dx);
+					const ady = Math.abs(dy);
+					const dist = Math.max(adx, ady);
+					// 按住不动/微抖：留给长按加速计时器；已在加速时要把手指移得更远才切换，
+					// 否则按住时的手抖会被误判成横向拖动进度/竖滑调亮度。
+					const slop = holdRef.current.held ? 26 : 12;
+					if (dist < slop) return;
+					press.mode = adx > ady ? "seek" : press.left ? "brightness" : "volume";
 					press.suppressClick = true;
 					if (press.timer !== null) { clearTimeout(press.timer); press.timer = null; }
-					if (holdRef.current.held) {
-						holdRef.current.held = false;
-						setSpeeding(false);
-						video.playbackRate = rate;
-					}
+					if (holdRef.current.held) endHold();
 					poke();
 				}
 				if (press.mode === "seek") {
@@ -832,6 +843,7 @@ window.__ModuleLoader__.load({
 					setShowUi(false);
 				},
 				onPointerDown: (ev) => {
+					lastPointerRef.current = ev.pointerType || 'mouse';
 					// Clicking the picture closes the settings panel; clicking inside it does not.
 					if (setOpen) {
 						const wrap = setWrapRef.current;
@@ -859,7 +871,9 @@ window.__ModuleLoader__.load({
 						style: brightness !== 1 ? { filter: `brightness(${brightness})` } : undefined,
 						onClick: (ev) => {
 							if (pressRef.current.suppressClick) return;
-							// 点中间 = 播放/暂停；点其它位置 = 显示/隐藏控制栏。
+							// 桌面（鼠标）：点画面 = 播放/暂停（沿用原来的行为）。
+							if (lastPointerRef.current !== "touch") { toggle(); poke(); return; }
+							// 触屏：点中间 = 播放/暂停；点其它位置 = 显示/隐藏控制栏。
 							const player = playerRef.current;
 							if (player !== null) {
 								const rect = player.getBoundingClientRect();
@@ -910,7 +924,8 @@ window.__ModuleLoader__.load({
 					},
 						h("div", { className: "st-track-loaded", style: { width: `${loadedRatio * 100}%` } }),
 						h("div", { className: "st-track-played", style: { width: `${played * 100}%` } }),
-						isLive ? null : h("div", { className: "st-knob", style: { left: `${played * 100}%` } })),
+						isLive ? null : h("div", { className: "st-knob-glow" + (scrub !== null ? " is-scrub" : ""), style: { left: `${played * 100}%` } }),
+						isLive ? null : h("div", { className: "st-knob" + (scrub !== null ? " is-scrub" : ""), style: { left: `${played * 100}%` } })),
 					h("div", { className: "st-row" },
 						h("button", {
 							type: "button", className: "st-ibtn",
