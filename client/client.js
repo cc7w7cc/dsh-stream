@@ -41,7 +41,8 @@ window.__ModuleLoader__.load({
 .st-vol::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border-radius:50%;background:#fff;margin-top:-3.5px}
 .st-vol::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.4)}
 .st-vol::-moz-range-thumb{width:10px;height:10px;border:none;border-radius:50%;background:#fff}
-.st-player{position:relative;flex:1;min-height:0;background:#000;outline:none;overflow:hidden}
+.st-player{position:relative;flex:1;min-height:0;background:#000;outline:none;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.st-fit video{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 /* 比例用容器单位量，所以量的是这一层而不是 .st-player：给 .st-player 加
    container-type 会让它成为 fixed 后代的包含块，网页全屏就铺不满页面了。 */
 .st-fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size}
@@ -62,7 +63,7 @@ window.__ModuleLoader__.load({
 .st-notice{background:rgba(20,20,22,.86)}
 .st-ui{position:absolute;left:0;right:0;bottom:0;padding:34px 10px 8px;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,.42) 55%,transparent);opacity:1;transition:opacity .18s ease;user-select:none}
 .st-player.is-hidden .st-ui{opacity:0;pointer-events:none}
-.st-track{position:relative;height:14px;display:flex;align-items:center;cursor:pointer}
+.st-track{position:relative;height:14px;display:flex;align-items:center;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .st-track::before{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:rgba(255,255,255,.28)}
 .st-track:hover::before{height:5px}
 .st-track-loaded{position:absolute;left:0;height:3px;border-radius:2px;background:rgba(255,255,255,.45)}
@@ -70,6 +71,7 @@ window.__ModuleLoader__.load({
 .st-track:hover .st-track-loaded,.st-track:hover .st-track-played{height:5px}
 .st-knob{position:absolute;width:11px;height:11px;border-radius:50%;background:#fff;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0;transition:opacity .12s ease}
 .st-track:hover .st-knob{opacity:1}
+@media (hover:none){.st-track{height:22px}.st-track::before{height:4px}.st-track-loaded,.st-track-played{height:4px}.st-knob{opacity:1;width:14px;height:14px}}
 .st-row{display:flex;align-items:center;gap:2px;margin-top:2px}
 .st-ibtn{appearance:none;background:none;border:none;color:#fff;cursor:pointer;font:inherit;font-size:12px;line-height:1;padding:6px 7px;border-radius:5px;opacity:.92;display:inline-flex;align-items:center;justify-content:center}
 .st-ibtn:hover{background:rgba(255,255,255,.16);opacity:1}
@@ -347,6 +349,8 @@ window.__ModuleLoader__.load({
 			// Arrow keys do two things: a tap seeks, a hold speeds up. The distinction
 			// is a delay: the timer arms the speed-up only after the key stays down.
 			const holdRef = react.useRef({ held: false, timer: null, key: null });
+			// 触屏长按快进：pointerdown 起计时，松手恢复；长按触发后抑制这次 click。
+			const pressRef = react.useRef({ pointerId: null, suppressClick: false, timer: null });
 			const [rate, setRate] = react.useState(readRate);
 			const [aspect, setAspect] = react.useState(readAspect);
 			const [autoNext, setAutoNext] = react.useState(readAutoNext);
@@ -355,6 +359,7 @@ window.__ModuleLoader__.load({
 			const [duration, setDuration] = react.useState(0);
 			const [buffered, setBuffered] = react.useState(0);
 			const [showUi, setShowUi] = react.useState(true);
+			const [scrub, setScrub] = react.useState(null);
 			const [pip, setPip] = react.useState(false);
 			const [setOpen, setSetOpen] = react.useState(false);
 			const [webFull, setWebFull] = react.useState(false);
@@ -402,6 +407,7 @@ window.__ModuleLoader__.load({
 
 			react.useEffect(() => () => {
 				if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
+				if (pressRef.current.timer !== null) clearTimeout(pressRef.current.timer);
 			}, []);
 
 			// 上一集 / 下一集：地址里的序号 ±1，交给标签页换 URL 走同一条播放路径。
@@ -567,7 +573,10 @@ window.__ModuleLoader__.load({
 				const video = videoRef.current;
 				if (video === null) return;
 				if (!Number.isFinite(video.duration) || video.duration === 0) return;
-				video.currentTime = Math.min(Math.max(ratio, 0), 1) * video.duration;
+				const clamped = Math.min(Math.max(ratio, 0), 1);
+				video.currentTime = clamped * video.duration;
+				setTime(video.currentTime);
+				setScrub(clamped);
 				poke();
 			};
 
@@ -635,6 +644,74 @@ window.__ModuleLoader__.load({
 				if (video !== null) video.playbackRate = rate;
 			};
 
+			// 触屏手势：按住不动 = 3× 快进；横向滑动 = 拖动进度（进度条跟着手指走）；
+			// 轻点 = 显示控制栏 / 播放暂停。
+			const startTouchHold = (ev) => {
+				if (ev.pointerType === "mouse") return;
+				const video = videoRef.current;
+				if (video === null) return;
+				const rect = video.getBoundingClientRect();
+				const press = pressRef.current;
+				if (press.timer !== null) return;
+				press.pointerId = ev.pointerId;
+				press.suppressClick = false;
+				press.startX = ev.clientX;
+				press.startTime = video.currentTime;
+				press.duration = video.duration;
+				press.width = Math.max(rect.width, 1);
+				press.seeking = false;
+				try { video.setPointerCapture?.(ev.pointerId); } catch (e) {}
+				press.timer = setTimeout(() => {
+					press.timer = null;
+					if (press.seeking) return;
+					press.suppressClick = true;
+					holdRef.current.held = true;
+					setSpeeding(true);
+					const target = videoRef.current;
+					if (target !== null) target.playbackRate = rate * HOLD_RATE;
+				}, HOLD_DELAY_MS + 100);
+			};
+			const moveTouchHold = (ev) => {
+				if (ev.pointerType === "mouse") return;
+				const press = pressRef.current;
+				if (press.pointerId === null || ev.pointerId !== press.pointerId) return;
+				const video = videoRef.current;
+				if (video === null) return;
+				const dx = ev.clientX - press.startX;
+				if (!press.seeking) {
+					if (Math.abs(dx) < 12) return;
+					press.seeking = true;
+					press.suppressClick = true;
+					if (press.timer !== null) { clearTimeout(press.timer); press.timer = null; }
+					if (holdRef.current.held) {
+						holdRef.current.held = false;
+						setSpeeding(false);
+						video.playbackRate = rate;
+					}
+					poke();
+				}
+				const dur = Number.isFinite(press.duration) && press.duration > 0 ? press.duration : video.duration;
+				if (!Number.isFinite(dur) || dur <= 0) return;
+				const target = Math.min(Math.max(press.startTime + (dx / press.width) * dur, 0), dur);
+				video.currentTime = target;
+				setTime(target);
+				setScrub(target / dur);
+				flashNotice(`${clock(target)} / ${clock(dur)}`);
+			};
+			const endTouchHold = (ev) => {
+				const press = pressRef.current;
+				if (press.pointerId === null) return;
+				if (ev !== undefined && ev.pointerId !== undefined && ev.pointerId !== press.pointerId) return;
+				press.pointerId = null;
+				if (press.timer !== null) { clearTimeout(press.timer); press.timer = null; }
+				if (holdRef.current.held) endHold();
+				if (press.seeking) {
+					press.seeking = false;
+					window.setTimeout(() => { setScrub(null); }, 150);
+				}
+				window.setTimeout(() => { pressRef.current.suppressClick = false; }, 400);
+			};
+
 			const onKeyDown = (ev) => {
 				const video = videoRef.current;
 				if (video === null) return;
@@ -699,7 +776,8 @@ window.__ModuleLoader__.load({
 				return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 			};
 
-			const played = duration > 0 ? Math.min(time / duration, 1) : 0;
+			const played = scrub !== null ? scrub : (duration > 0 ? Math.min(time / duration, 1) : 0);
+			const shownTime = scrub !== null && duration > 0 ? scrub * duration : time;
 			const loadedRatio = duration > 0 ? Math.min(buffered / duration, 1) : 0;
 
 			const prevUrl = stepUrl(url, -1);
@@ -724,6 +802,7 @@ window.__ModuleLoader__.load({
 					setShowUi(false);
 				},
 				onPointerDown: (ev) => {
+					poke();
 					// Clicking the picture closes the settings panel; clicking inside it does not.
 					if (!setOpen) return;
 					const wrap = setWrapRef.current;
@@ -737,7 +816,18 @@ window.__ModuleLoader__.load({
 						playsInline: true,
 						preload: "metadata",
 						"data-fit": aspect,
-						onClick: () => { toggle(); poke(); },
+						onPointerDown: startTouchHold,
+						onPointerMove: moveTouchHold,
+						onPointerUp: endTouchHold,
+						onPointerCancel: endTouchHold,
+						onPointerLeave: endTouchHold,
+						onContextMenu: (ev) => ev.preventDefault(),
+						onClick: () => {
+							if (pressRef.current.suppressClick) return;
+							// 控制栏隐藏时，点画面先把它叫出来，不直接暂停。
+							if (!showUi) { poke(); return; }
+							toggle(); poke();
+						},
 						onDoubleClick: toggleFullscreen,
 					})),
 				playing ? null : h("button", {
@@ -755,19 +845,25 @@ window.__ModuleLoader__.load({
 					h("div", {
 						className: "st-track",
 						onPointerDown: (ev) => {
+							ev.preventDefault();
+							ev.stopPropagation();
 							const track = ev.currentTarget;
 							const seekAt = (clientX) => {
 								const rect = track.getBoundingClientRect();
 								seekTo((clientX - rect.left) / Math.max(rect.width, 1));
 							};
 							seekAt(ev.clientX);
+							try { track.setPointerCapture?.(ev.pointerId); } catch (e) {}
 							const move = (moveEv) => seekAt(moveEv.clientX);
 							const up = () => {
 								window.removeEventListener("pointermove", move);
 								window.removeEventListener("pointerup", up);
+								window.removeEventListener("pointercancel", up);
+								window.setTimeout(() => setScrub(null), 120);
 							};
 							window.addEventListener("pointermove", move);
 							window.addEventListener("pointerup", up);
+							window.addEventListener("pointercancel", up);
 						},
 					},
 						h("div", { className: "st-track-loaded", style: { width: `${loadedRatio * 100}%` } }),
@@ -836,7 +932,7 @@ window.__ModuleLoader__.load({
 								setMuted(next === 0);
 							},
 						})),
-						h("span", { className: "st-time", title: "播放进度" }, isLive ? "直播" : `${clock(time)} / ${clock(duration)}`),
+						h("span", { className: "st-time", title: "播放进度" }, isLive ? "直播" : `${clock(shownTime)} / ${clock(duration)}`),
 						h("div", { className: "st-spacer" }),
 						h("div", { className: "st-setwrap", ref: setWrapRef },
 							h("button", {
