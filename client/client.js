@@ -714,6 +714,8 @@ window.__ModuleLoader__.load({
 					if (holdRef.current.held) endHold();
 					poke();
 				}
+				// 拖动过程中持续续期，否则 1 秒后控制栏自动隐藏（进度条就看不见了）。
+				poke();
 				if (press.mode === "seek") {
 					const dur = Number.isFinite(press.duration) && press.duration > 0 ? press.duration : video.duration;
 					if (!Number.isFinite(dur) || dur <= 0) return;
