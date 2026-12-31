@@ -714,7 +714,7 @@ window.__ModuleLoader__.load({
 					return;
 				}
 				if (press.mode === "brightness") {
-					const value = Math.min(Math.max(press.startBrightness - (dy / press.height) * 2.4, 0.2), 1.8);
+					const value = Math.min(Math.max(press.startBrightness - (dy / press.height) * 2.4, 0), 1);
 					brightnessRef.current = value;
 					setBrightness(value);
 					flashNotice(`亮度 ${Math.round(value * 100)}%`);
